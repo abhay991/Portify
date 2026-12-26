@@ -13,7 +13,12 @@ struct AddProjectView: View {
     @State private var description = ""
     @State private var showAdvanced = false
     @State private var isHoveringAdvanced = false
-    private static let advancedID = "advanced"
+    @State private var isAddingEnding = false
+    @FocusState private var focus: Field?
+
+    private enum Field {
+        case name, domain, port, description, host
+    }
     @State private var domainExtension = DomainExtension.localhost
     @State private var isDuplicate = false
     @State private var isSaving = false
@@ -51,14 +56,18 @@ struct AddProjectView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
+        VStack(alignment: .leading, spacing: 0) {
+            preview
+                .padding(24)
             Divider()
-            formContent
+            fields
+                .padding(24)
             Divider()
             footer
         }
-        .frame(width: 460)
+        .frame(width: 480)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(Color.portifyCanvas)
         .onAppear(perform: populateFromEditing)
         .task(id: fullDomain) {
             try? await Task.sleep(for: .milliseconds(300))
@@ -67,130 +76,142 @@ struct AddProjectView: View {
         }
     }
 
-    private var header: some View {
-        HStack {
-            Text(isEditing ? "Edit Project" : "New Project")
-                .font(.headline)
-            Spacer()
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.secondary)
-                    .font(.title3)
+    // MARK: - Preview
+
+    /// Shows the project as it will look, updating as the user types.
+    private var preview: some View {
+        let trimmedName = name.trimmingCharacters(in: .whitespaces)
+        return HStack(spacing: 14) {
+            ProjectIcon(project: Project(name: trimmedName, domain: fullDomain, port: portNumber ?? 0), size: 52)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(trimmedName.isEmpty ? (isEditing ? "Edit Project" : "New Project") : trimmedName)
+                    .font(.title2.bold())
+                Text(previewURL.isEmpty ? "Give your dev server a name" : previewURL)
+                    .foregroundStyle(previewURL.isEmpty ? Color.secondary : Color.accentColor)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
             }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.escape, modifiers: [])
+            .lineLimit(1)
+            Spacer(minLength: 0)
         }
-        .padding(16)
     }
 
-    private var formContent: some View {
-        ScrollViewReader { scroller in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    FormField(label: "Name") {
-                        TextField("My App", text: $name)
-                            .textFieldStyle(.roundedBorder)
-                    }
+    // MARK: - Fields
 
-                    FormField(label: "Domain") {
-                        HStack(spacing: 0) {
-                            TextField("myapp", text: Binding(
-                                get: { domainPrefix },
-                                set: { domainPrefix = $0.lowercased().filter { $0.isLetter || $0.isNumber || $0 == "-" } }
-                            ))
-                                .textFieldStyle(.roundedBorder)
-                            DomainExtensionPicker(selection: $domainExtension)
-                                .labelsHidden()
-                                .frame(width: 150)
-                        }
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            FormField(label: "Name") {
+                TextField("My App", text: $name)
+                    .focused($focus, equals: .name)
+                    .fieldBox(isFocused: focus == .name)
+            }
 
-                        AddDomainExtensionButton { domainExtension = $0 }
-                            .buttonStyle(.link)
-                            .font(.callout)
-
-                        if domainExtension.requiresSetup {
-                            Text(domainExtension.detail)
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            DomainSetupNotice(domainExtension: domainExtension)
-                        }
-
-                        if isDuplicate {
-                            Label("This domain is already in use", systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                        }
-                    }
-
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 12) {
+                    FormField(label: "Domain") { domainField }
                     FormField(label: "Port") {
                         TextField("3000", text: Binding(
                             get: { port },
                             set: { port = $0.filter(\.isNumber) }
                         ))
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 100)
-
-                        if let p = portNumber, !(1...65535).contains(p) {
-                            Label("Port must be 1–65535", systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.red)
-                        }
+                        .monospacedDigit()
+                        .focused($focus, equals: .port)
+                        .fieldBox(isFocused: focus == .port, hasError: hasPortError)
                     }
-
-                    if !previewURL.isEmpty {
-                        HStack(spacing: 6) {
-                            Image(systemName: "globe")
-                                .foregroundStyle(.blue)
-                            Text(previewURL)
-                                .font(.subheadline.monospaced())
-                                .foregroundStyle(.blue)
-                        }
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-                    }
-
-                    FormField(label: "Description") {
-                        TextField("Optional description…", text: $description, axis: .vertical)
-                            .textFieldStyle(.roundedBorder)
-                            .lineLimit(2...4)
-                    }
-
-                    advancedSection
-                        .id(Self.advancedID)
+                    .frame(width: 96)
                 }
-                .padding(16)
+
+                if isDuplicate {
+                    problem("Another project already uses this domain.")
+                }
+                if hasPortError {
+                    problem("The port must be between 1 and 65535.")
+                }
+                if domainExtension.requiresSetup {
+                    Text(domainExtension.detail)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    DomainSetupNotice(domainExtension: domainExtension)
+                }
             }
-            .frame(height: 430)
-            .onChange(of: showAdvanced) { _, isOpen in
-                guard isOpen else { return }
-                withAnimation { scroller.scrollTo(Self.advancedID, anchor: .bottom) }
+
+            FormField(label: "Description (optional)") {
+                TextField("What is this project?", text: $description, axis: .vertical)
+                    .lineLimit(1...4)
+                    .focused($focus, equals: .description)
+                    .fieldBox(isFocused: focus == .description)
+            }
+
+            advancedSection
+        }
+    }
+
+    private var domainField: some View {
+        HStack(spacing: 8) {
+            TextField("myapp", text: Binding(
+                get: { domainPrefix },
+                set: { domainPrefix = $0.lowercased().filter { $0.isLetter || $0.isNumber || $0 == "-" } }
+            ))
+            .focused($focus, equals: .domain)
+
+            Menu {
+                DomainExtensionPicker(selection: $domainExtension)
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                Divider()
+                Button("Add Custom Ending…") { isAddingEnding = true }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(domainExtension.rawValue)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.bold))
+                }
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Choose a domain ending")
+            .accessibilityLabel("Domain ending, \(domainExtension.rawValue)")
+        }
+        .fieldBox(isFocused: focus == .domain, hasError: isDuplicate)
+        .popover(isPresented: $isAddingEnding, arrowEdge: .bottom) {
+            AddDomainExtensionForm {
+                domainExtension = $0
+                isAddingEnding = false
             }
         }
     }
 
+    private var hasPortError: Bool {
+        guard !port.isEmpty else { return false }
+        return !(1...65535).contains(portNumber ?? 0)
+    }
+
+    private func problem(_ message: String) -> some View {
+        Label(message, systemImage: "exclamationmark.triangle.fill")
+            .font(.callout)
+            .foregroundStyle(.red)
+    }
+
     private var advancedSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             // Not a DisclosureGroup: on macOS only its small arrow responds to clicks.
             Button {
-                withAnimation(.easeOut(duration: 0.15)) { showAdvanced.toggle() }
+                showAdvanced.toggle()
             } label: {
-                HStack {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold))
+                        .rotationEffect(.degrees(showAdvanced ? 90 : 0))
                     Text("Advanced")
                     Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(showAdvanced ? 90 : 0))
                 }
-                .padding(10)
-                .background(
-                    Color.primary.opacity(isHoveringAdvanced ? 0.1 : 0.05),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                )
+                .foregroundStyle(isHoveringAdvanced ? .primary : .secondary)
+                .padding(.vertical, 4)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -200,7 +221,8 @@ struct AddProjectView: View {
             if showAdvanced {
                 FormField(label: "Server address") {
                     TextField("127.0.0.1", text: $host)
-                        .textFieldStyle(.roundedBorder)
+                        .focused($focus, equals: .host)
+                        .fieldBox(isFocused: focus == .host)
                     Text("Where your dev server runs. Leave this as it is unless your server uses a different address.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -211,7 +233,7 @@ struct AddProjectView: View {
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 10) {
             Spacer()
             Button("Cancel") {
                 dismiss()
@@ -225,7 +247,9 @@ struct AddProjectView: View {
             .disabled(!isValid || isSaving)
             .keyboardShortcut(.defaultAction)
         }
-        .padding(16)
+        .controlSize(.large)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 16)
     }
 
     private func populateFromEditing() {
@@ -299,11 +323,29 @@ private struct FormField<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(label)
-                .font(.subheadline)
+                .font(.callout.weight(.medium))
                 .foregroundStyle(.secondary)
             content
         }
+    }
+}
+
+private extension View {
+    /// A roomier field than the system style, which can also hold more than one control.
+    func fieldBox(isFocused: Bool, hasError: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return self
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9)
+            .background(Color.portifyCard, in: shape)
+            .overlay {
+                shape.strokeBorder(
+                    hasError ? Color.red : isFocused ? Color.accentColor : Color.primary.opacity(0.14),
+                    lineWidth: isFocused || hasError ? 2 : 1
+                )
+            }
     }
 }

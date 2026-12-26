@@ -28,40 +28,47 @@ struct DomainExtensionPicker: View {
 }
 
 struct AddDomainExtensionButton: View {
+    let onAdd: (DomainExtension) -> Void
+    @State private var isPresented = false
+
+    var body: some View {
+        Button("Add Custom Ending…") { isPresented = true }
+            .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+                AddDomainExtensionForm {
+                    isPresented = false
+                    onAdd($0)
+                }
+            }
+    }
+}
+
+struct AddDomainExtensionForm: View {
     @Environment(AppState.self) private var appState
     let onAdd: (DomainExtension) -> Void
 
-    @State private var isPresented = false
     @State private var input = ""
     @State private var errorMessage: String?
 
     var body: some View {
-        Button("Add Custom Ending…") {
-            input = ""
-            errorMessage = nil
-            isPresented = true
-        }
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Custom Ending")
-                    .font(.headline)
-                HStack {
-                    TextField("Ending", text: $input, prompt: Text(".loc"))
-                        .labelsHidden()
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit(add)
-                    Button("Add", action: add)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-                Text(errorMessage ?? "For example, .loc gives you myapp.loc.")
-                    .font(.callout)
-                    .foregroundStyle(errorMessage == nil ? Color.secondary : Color.red)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Custom Ending")
+                .font(.headline)
+            HStack {
+                TextField("Ending", text: $input, prompt: Text(".loc"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(add)
+                Button("Add", action: add)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            .padding(16)
-            .frame(width: 300)
+            Text(errorMessage ?? "For example, .loc gives you myapp.loc.")
+                .font(.callout)
+                .foregroundStyle(errorMessage == nil ? Color.secondary : Color.red)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(16)
+        .frame(width: 300)
         .onChange(of: input) { errorMessage = nil }
     }
 
@@ -72,7 +79,6 @@ struct AddDomainExtensionButton: View {
         switch builtIn.map(Result.success) ?? DomainExtension.custom(input) {
         case .success(let domainExtension):
             appState.addCustomExtension(domainExtension)
-            isPresented = false
             onAdd(domainExtension)
         case .failure(let error):
             errorMessage = error.localizedDescription
