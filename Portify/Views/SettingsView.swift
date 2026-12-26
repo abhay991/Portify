@@ -219,9 +219,14 @@ struct SettingsView: View {
 
     // MARK: - About
 
+    private var version: String {
+        let number = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        return number.map { "Version \($0)" } ?? "Development build"
+    }
+
     private var aboutSection: some View {
         Section("About") {
-            LabeledContent("Portify", value: "Version 1.0.0")
+            LabeledContent("Portify", value: version)
         }
     }
 }

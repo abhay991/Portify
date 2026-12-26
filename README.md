@@ -22,9 +22,16 @@ Portify is a native macOS menu-bar app that maps memorable `.localhost` domains 
 ## Requirements
 
 - macOS 14 (Sonoma) or later
-- Xcode 15+ (to build from source)
+- Xcode 15+ (only to build from source)
 
 ## Installation
+
+### Download
+
+1. Download `Portify.zip` from the [Releases page](https://github.com/abhay991/Portify/releases) and unzip it. You don't need Xcode.
+2. Move `Portify.app` to Applications and open it.
+3. macOS will warn that Apple could not verify the app, because it isn't notarized. Click **Done** (not Move to Trash), then go to **System Settings → Privacy & Security** and click **Open Anyway**.
+4. In Portify's Settings, click **Set Up…** next to "Web addresses without a port". This needs your administrator password, because it adds a rule that forwards port 80 to Portify and a startup service that keeps it on. The exact scripts are in [`PortForwardingScripts.swift`](Portify/Services/PortForwardingScripts.swift).
 
 ### Build from Source
 
