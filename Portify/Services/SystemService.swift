@@ -37,7 +37,7 @@ enum SystemService {
     /// Checks that port 80 actually accepts connections, not just that the config files exist:
     /// pf can reject the config, or be disabled after a reboot. The proxy must be running.
     static func isPortForwardingActive() -> Bool {
-        guard FileManager.default.fileExists(atPath: "/etc/pf.anchors/portify") else { return false }
+        guard FileManager.default.fileExists(atPath: PortForwardingScripts.anchorPath) else { return false }
 
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return false }
@@ -55,33 +55,17 @@ enum SystemService {
         }
     }
 
+    /// Whether forwarding is also set to come back after a restart.
+    static func isPortForwardingPersistent() -> Bool {
+        FileManager.default.fileExists(atPath: PortForwardingScripts.daemonPath)
+    }
+
     static func setupPortForwarding() async -> Bool {
-        // pf requires translation rules (rdr-anchor) before filter rules (anchor), so the
-        // rdr-anchor must sit next to Apple's; appending it makes pf reject the whole file.
-        let script = #"""
-        #!/bin/bash
-        set -e
-        mkdir -p /etc/pf.anchors
-        cat > /etc/pf.anchors/portify << 'ANCHOR'
-        rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 80 -> 127.0.0.1 port 8080
-        rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 443 -> 127.0.0.1 port 8443
-        ANCHOR
-        new_conf=$(mktemp)
-        trap 'rm -f "$new_conf"' EXIT
-        awk '
-            /portify/ { next }
-            { print }
-            /^rdr-anchor "com\.apple\/\*"/ { print "rdr-anchor \"portify\"" }
-            END { print "load anchor \"portify\" from \"/etc/pf.anchors/portify\"" }
-        ' /etc/pf.conf > "$new_conf"
-        grep -q '^rdr-anchor "portify"' "$new_conf"
-        pfctl -nf "$new_conf"
-        cp /etc/pf.conf /etc/pf.conf.portify-backup
-        cat "$new_conf" > /etc/pf.conf
-        pfctl -f /etc/pf.conf
-        pfctl -E
-        """#
-        return await runAsAdministrator(script)
+        await runAsAdministrator(PortForwardingScripts.install)
+    }
+
+    static func removePortForwarding() async -> Bool {
+        await runAsAdministrator(PortForwardingScripts.remove)
     }
 
     // MARK: - Domain Resolver

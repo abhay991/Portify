@@ -61,7 +61,7 @@ To copy Portify to another Mac, run `./scripts/package-app.sh` and send `dist/Po
 
 ### Reverse Proxy
 
-Portify runs a lightweight TCP reverse proxy on `127.0.0.1:8080` (loopback only). A one-time setup in Settings adds a macOS packet filter (`pf`) rule that forwards port 80 to it, so addresses need no port. When a request arrives:
+Portify runs a lightweight TCP reverse proxy on `127.0.0.1:8080` (loopback only). A one-time setup in Settings adds a macOS packet filter (`pf`) rule that forwards port 80 to it, so addresses need no port, and a small startup service that turns the rule back on after a restart. **Remove…** in Settings undoes both. When a request arrives:
 
 1. The `Host` header is parsed from the HTTP request
 2. The domain is looked up in the routing table
@@ -99,7 +99,7 @@ Key design decisions:
 ## Known Limitations
 
 - Local domains are served over HTTP only; HTTPS is not supported yet
-- After restarting your Mac, port forwarding may need to be set up again from Settings
+- A macOS update can reset `/etc/pf.conf`; if domains stop loading without a port, click **Set Up…** in Settings again
 - Dev servers running in Docker are not detected automatically
 
 ## License

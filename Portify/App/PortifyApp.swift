@@ -56,6 +56,7 @@ final class AppState {
     var settings: AppSettings = .load()
     var portStatuses: [Int: PortStatus] = [:]
     var isPortForwardingActive = false
+    var isPortForwardingPersistent = false
 
     private var store: ProjectStore?
     private var router: ProxyRouter?
@@ -121,6 +122,7 @@ final class AppState {
             await refreshPortStatuses()
             await detectServers()
             notifyStartedServers()
+            refreshPortForwarding()
             try? await Task.sleep(for: .seconds(5))
         }
     }
@@ -248,8 +250,11 @@ final class AppState {
 
     /// The check connects through port 80 to the proxy, so it only means something while the proxy runs.
     func refreshPortForwarding() {
+        let isPersistent = SystemService.isPortForwardingPersistent()
+        if isPersistent != isPortForwardingPersistent { isPortForwardingPersistent = isPersistent }
         guard isProxyRunning else { return }
-        isPortForwardingActive = SystemService.isPortForwardingActive()
+        let isActive = SystemService.isPortForwardingActive()
+        if isActive != isPortForwardingActive { isPortForwardingActive = isActive }
     }
 
     private func syncRoutes() async {

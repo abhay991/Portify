@@ -134,7 +134,7 @@ struct SettingsView: View {
 
             if setupFailed {
                 Label(
-                    "Setup didn't finish. Try again and enter your Mac's administrator password.",
+                    "That didn't finish. Try again and enter your Mac's administrator password.",
                     systemImage: "exclamationmark.triangle.fill"
                 )
                 .font(.callout)
@@ -147,9 +147,12 @@ struct SettingsView: View {
         if !appState.isProxyRunning {
             return "Start the proxy to check whether this is working."
         }
-        return appState.isPortForwardingActive
-            ? "Port 80 is forwarded to Portify on port 8080."
-            : "Forwards port 80 to Portify. Needs your administrator password."
+        if !appState.isPortForwardingActive {
+            return "Forwards port 80 to Portify. Needs your administrator password."
+        }
+        return appState.isPortForwardingPersistent
+            ? "Port 80 is forwarded to Portify, including after a restart."
+            : "Working now, but it may stop when you restart your Mac."
     }
 
     @ViewBuilder
@@ -158,33 +161,39 @@ struct SettingsView: View {
             Button("Start Proxy") {
                 Task { await appState.toggleProxy() }
             }
-        } else if appState.isPortForwardingActive {
-            HStack(spacing: 6) {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                Text("Working")
-                    .foregroundStyle(.primary)
-            }
         } else {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 if isSettingUp {
                     ProgressView()
                         .controlSize(.small)
                 }
-                Button("Set Up…", action: setUpForwarding)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(isSettingUp)
+                if !appState.isPortForwardingActive {
+                    Button("Set Up…") { changeForwarding(turnOn: true) }
+                        .buttonStyle(.borderedProminent)
+                } else if !appState.isPortForwardingPersistent {
+                    Button("Keep After Restart…") { changeForwarding(turnOn: true) }
+                        .buttonStyle(.borderedProminent)
+                } else {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    Text("Working")
+                        .foregroundStyle(.primary)
+                    Button("Remove…") { changeForwarding(turnOn: false) }
+                }
             }
+            .disabled(isSettingUp)
         }
     }
 
-    private func setUpForwarding() {
+    private func changeForwarding(turnOn: Bool) {
         isSettingUp = true
         setupFailed = false
         Task {
-            let succeeded = await SystemService.setupPortForwarding()
+            let succeeded = turnOn
+                ? await SystemService.setupPortForwarding()
+                : await SystemService.removePortForwarding()
             appState.refreshPortForwarding()
-            setupFailed = !succeeded || !appState.isPortForwardingActive
+            setupFailed = !succeeded || appState.isPortForwardingActive != turnOn
             isSettingUp = false
         }
     }
