@@ -7,7 +7,7 @@ Portify is a free Mac app that gives your local projects real names. Type `store
 [![Latest version](https://img.shields.io/github/v/release/abhay991/Portify?include_prereleases&label=version&color=2f6bff)](https://github.com/abhay991/Portify/releases)
 [![MIT license](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 
-**[Download for Mac](https://github.com/abhay991/Portify/releases)** · macOS 14 or later · Apple silicon and Intel · [How to install](#-install)
+**[Download for Mac](https://github.com/abhay991/Portify/releases/download/v0.10.0/Portify.zip)** · macOS 14 or later · Apple silicon and Intel · [How to install](#-install)
 
 ![Portify in light and dark mode](screenshot.png)
 
@@ -102,7 +102,7 @@ No account, no cloud and no tracking. Your projects are stored only on your Mac,
 
 ## 📦 Install
 
-1. Download `Portify.zip` from the [Releases page](https://github.com/abhay991/Portify/releases) and unzip it.
+1. [Download Portify.zip](https://github.com/abhay991/Portify/releases/download/v0.10.0/Portify.zip) and unzip it.
 2. Move `Portify.app` to Applications and open it.
 3. macOS will warn that Apple could not verify the app. Click **Done** (not Move to Trash), then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 4. In Portify's Settings, click **Set Up…** next to "Web addresses without a port" and enter your Mac's password.
