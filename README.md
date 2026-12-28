@@ -5,19 +5,17 @@
 Portify is a free Mac app that gives your local projects real names. Type `store.localhost` in your browser instead of `localhost:3000`.
 
 [![Latest version](https://img.shields.io/github/v/release/abhay991/Portify?include_prereleases&label=version&color=2f6bff)](https://github.com/abhay991/Portify/releases)
-![macOS 14 or later](https://img.shields.io/badge/macOS-14%2B-555?logo=apple)
-![Apple silicon and Intel](https://img.shields.io/badge/works%20on-Apple%20silicon%20%26%20Intel-555)
 [![MIT license](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 
-**⬇️ [Download for Mac](https://github.com/abhay991/Portify/releases)** · [How to install](#-install)
+**[Download for Mac](https://github.com/abhay991/Portify/releases)** · macOS 14 or later · Apple silicon and Intel · [How to install](#-install)
 
 ![Portify in light and dark mode](screenshot.png)
 
-## 🤔 Why use it?
+## Why use it?
 
 When you work on a few projects at once, it's hard to remember which one is on which port. Portify gives each one a name you choose:
 
-| 😵 Without Portify | 😌 With Portify |
+| Without Portify | With Portify |
 | --- | --- |
 | `localhost:3000` | `store.localhost` |
 | `localhost:4000` | `payments.localhost` |
@@ -25,7 +23,7 @@ When you work on a few projects at once, it's hard to remember which one is on w
 
 It works with any dev server that opens in a browser over HTTP, such as Next.js, Vite, Rails or Django. With `.localhost` addresses, you usually don't need to change anything in your project.
 
-## ✨ Features
+## Features
 
 ### 🔍 Finds your dev servers for you
 
@@ -100,7 +98,7 @@ No account, no cloud and no tracking. Your projects are stored only on your Mac,
 
 ## 🚀 Coming soon
 
-- 🔐 **HTTPS support:** open your projects at `https://store.localhost`, with a certificate your Mac trusts. Planned for an upcoming release.
+- **HTTPS support:** open your projects at `https://store.localhost`, with a certificate your Mac trusts. Planned for an upcoming release.
 
 ## 📦 Install
 
@@ -111,10 +109,10 @@ No account, no cloud and no tracking. Your projects are stored only on your Mac,
 
 Then start a project, click **Add Domain**, and open its new address.
 
-## 💬 Common questions
+## Common questions
 
 **Why does macOS warn me about the app?**
-Portify is in beta and isn't notarized by Apple yet, so macOS can't vouch for it. If you'd rather not skip the warning, you can [build it yourself](#%EF%B8%8F-build-from-source).
+Portify is in beta and isn't notarized by Apple yet, so macOS can't vouch for it. If you'd rather not skip the warning, you can [build it yourself](#build-from-source).
 
 **Why does it need my password?**
 Browsers use port 80 when an address has no port number, and macOS protects that port. Portify adds a rule that sends that traffic to itself, and a small startup service that keeps the rule on after a restart. You can [read the exact scripts](Portify/Services/PortForwardingScripts.swift), and **Remove…** in Settings undoes them.
@@ -136,9 +134,9 @@ No. Portify only accepts connections from your own Mac.
 
 ---
 
-# 🧑‍💻 For developers
+# For developers
 
-## 🛠️ Build from source
+## Build from source
 
 You need Xcode 15 or later.
 
@@ -163,7 +161,7 @@ To copy Portify to another Mac, run `./scripts/package-app.sh` and send `dist/Po
 - click **Done** (not Move to Trash), then go to **System Settings → Privacy & Security** and click **Open Anyway**, or
 - build it on that Mac from source, which avoids the warning.
 
-## 🧩 How it works
+## How it works
 
 ### Domain Resolution
 
@@ -184,7 +182,7 @@ Portify runs a lightweight TCP reverse proxy on `127.0.0.1:8080` (loopback only)
 
 The proxy handles all standard HTTP methods (GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD), streams bodies in both directions, and supports WebSockets, so live reload works.
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 Portify/
@@ -201,19 +199,19 @@ Key design decisions:
 - **Loopback-only binding** — the proxy is never exposed to the network
 - **Swift concurrency** (actors, async/await) throughout
 
-## 🛡️ Security
+## Security
 
 - Proxy binds exclusively to `127.0.0.1` — never exposed to the local network
 - Proxy-loop detection prevents self-referencing routes
 - Malformed HTTP requests are handled safely (400 response)
 - Setup steps that need your administrator password run fixed scripts; custom domain endings are strictly validated before they are used in one
 
-## ⚠️ Known limitations
+## Known limitations
 
 - Local domains are served over HTTP only; HTTPS is planned for an upcoming release
 - A macOS update can reset `/etc/pf.conf`; if domains stop loading without a port, click **Set Up…** in Settings again
 - Dev servers running in Docker are not detected automatically
 
-## 📄 License
+## License
 
 [MIT](LICENSE)
