@@ -93,6 +93,10 @@ Portify can open when you log in and start working right away. It follows your M
 
 No account, no cloud and no tracking. Your projects are stored only on your Mac, and Portify doesn't accept connections from other devices.
 
+## Coming soon
+
+- **HTTPS support:** open your projects at `https://store.localhost`, with a certificate your Mac trusts. Planned for an upcoming release.
+
 ## Install
 
 1. Download `Portify.zip` from the [Releases page](https://github.com/abhay991/Portify/releases) and unzip it.
@@ -120,7 +124,7 @@ Browsers use port 80 when an address has no port number, and macOS protects that
 Some tools, such as Vite and Django, only accept addresses they know. Use a `.localhost` address, or add your address to the tool's allowed hosts setting.
 
 **Does it work with HTTPS or Docker?**
-HTTPS isn't supported yet. Servers in Docker aren't found automatically, but you can add one yourself with **Add Project** if its port is available on your Mac.
+HTTPS isn't supported yet, but it's [planned](#coming-soon). Servers in Docker aren't found automatically, but you can add one yourself with **Add Project** if its port is available on your Mac.
 
 **Can people on my network open my projects through Portify?**
 No. Portify only accepts connections from your own Mac.
@@ -201,7 +205,7 @@ Key design decisions:
 
 ## Known limitations
 
-- Local domains are served over HTTP only; HTTPS is not supported yet
+- Local domains are served over HTTP only; HTTPS is planned for an upcoming release
 - A macOS update can reset `/etc/pf.conf`; if domains stop loading without a port, click **Set Up…** in Settings again
 - Dev servers running in Docker are not detected automatically
 
