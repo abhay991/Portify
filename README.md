@@ -83,6 +83,11 @@ Right-click a project to open it, copy its address, edit it, turn it off or dele
 
 Open your projects at `https://store.localhost` with no browser warning. Click **Set Up…** next to "Secure addresses (HTTPS)" in Settings and enter your Mac's password. Portify then opens your projects with `https://`. `http://` addresses keep working, and you can switch back to them in Settings.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/https-dark.png">
+  <img src="docs/screenshots/https-light.png" alt="Portify settings with secure addresses working and Open projects with HTTPS turned on">
+</picture>
+
 ### 🔔 Get notified when a server starts
 
 Portify can tell you when a project is running, and you can click the notification to open it. It can also offer to name a new server it finds. You can turn off either kind, or mute a single project.
