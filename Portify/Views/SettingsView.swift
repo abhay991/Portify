@@ -6,6 +6,8 @@ struct SettingsView: View {
     @State private var loginError: String?
     @State private var isSettingUp = false
     @State private var setupFailed = false
+    @State private var isChangingHTTPS = false
+    @State private var httpsError: String?
     @State private var notificationPermission = NotificationService.Permission.allowed
 
     var body: some View {
@@ -140,6 +142,8 @@ struct SettingsView: View {
                 .font(.callout)
                 .foregroundStyle(.red)
             }
+
+            httpsRows
         }
     }
 
@@ -195,6 +199,108 @@ struct SettingsView: View {
             appState.refreshPortForwarding()
             setupFailed = !succeeded || appState.isPortForwardingActive != turnOn
             isSettingUp = false
+        }
+    }
+
+    // MARK: - HTTPS
+
+    @ViewBuilder
+    private var httpsRows: some View {
+        @Bindable var appState = appState
+        LabeledContent {
+            httpsControl
+        } label: {
+            SettingLabel("Secure addresses (HTTPS)", detail: httpsDetail)
+        }
+
+        if appState.isProxyRunning, !appState.endingsWithoutHTTPS.isEmpty {
+            HStack {
+                Label(
+                    "\(appState.endingsWithoutHTTPS.formatted()) still needs your approval for HTTPS. Until then, use http:// for it.",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .font(.callout)
+                Spacer()
+                Button("Approve…") { changeHTTPS(turnOn: true) }
+                    .disabled(isChangingHTTPS)
+            }
+        }
+
+        if let httpsError {
+            Label(httpsError, systemImage: "exclamationmark.triangle.fill")
+                .font(.callout)
+                .foregroundStyle(.red)
+        }
+
+        if appState.httpsStatus == .working {
+            Toggle(isOn: $appState.settings.opensWithHTTPS) {
+                SettingLabel(
+                    "Open projects with HTTPS",
+                    detail: "Used when you open a project or copy its address. http:// addresses keep working too."
+                )
+            }
+        }
+    }
+
+    private var httpsDetail: String {
+        if !appState.isProxyRunning {
+            return "Start the proxy to check whether this is working."
+        }
+        switch appState.httpsStatus {
+        case .off:
+            return appState.isPortForwardingActive
+                ? "Open projects at https:// with a certificate only this Mac trusts. Needs your password."
+                : "Set up “Web addresses without a port” first."
+        case .working:
+            return "Your projects also open at https:// addresses."
+        case .blocked(let reason), .broken(let reason):
+            return reason
+        }
+    }
+
+    private var httpsControl: some View {
+        HStack(spacing: 10) {
+            if isChangingHTTPS {
+                ProgressView()
+                    .controlSize(.small)
+            }
+            switch appState.httpsStatus {
+            case .off:
+                Button("Set Up…") { changeHTTPS(turnOn: true) }
+                    .disabled(!appState.isProxyRunning || !appState.isPortForwardingActive)
+            case .working:
+                if appState.isProxyRunning {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    Text("Working")
+                        .foregroundStyle(.primary)
+                }
+                removeHTTPSButton
+            case .blocked:
+                removeHTTPSButton
+            case .broken:
+                Button("Set Up Again…") { changeHTTPS(turnOn: true) }
+                removeHTTPSButton
+            }
+        }
+        .disabled(isChangingHTTPS)
+    }
+
+    private var removeHTTPSButton: some View {
+        Button("Remove…") { changeHTTPS(turnOn: false) }
+    }
+
+    private func changeHTTPS(turnOn: Bool) {
+        isChangingHTTPS = true
+        httpsError = nil
+        Task {
+            let succeeded = turnOn ? await appState.setUpHTTPS() : await appState.removeHTTPS()
+            if !succeeded {
+                httpsError = turnOn
+                    ? "HTTPS setup didn't finish. Try again and enter your Mac's password."
+                    : "HTTPS wasn't removed. Try again and enter your Mac's password."
+            }
+            isChangingHTTPS = false
         }
     }
 

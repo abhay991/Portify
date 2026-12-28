@@ -59,13 +59,13 @@ struct ProjectDetailView: View {
             }
 
             Button {
-                if let url = URL(string: project.url) {
+                if let url = URL(string: appState.url(for: project)) {
                     NSWorkspace.shared.open(url)
                 }
             } label: {
                 HStack {
                     Image(systemName: "link")
-                    Text(project.url)
+                    Text(appState.url(for: project))
                         .lineLimit(1)
                 }
                 .font(.subheadline)
@@ -97,8 +97,6 @@ struct ProjectDetailView: View {
             DetailRow(label: "Domain", value: project.domain)
             Divider().padding(.vertical, 8)
             DetailRow(label: "Destination", value: "\(project.host):\(String(project.port))")
-            Divider().padding(.vertical, 8)
-            DetailRow(label: "Protocol", value: project.protocolType.uppercased())
 
             if let desc = project.description, !desc.isEmpty {
                 Divider().padding(.vertical, 8)
@@ -122,7 +120,7 @@ struct ProjectDetailView: View {
     private var actionsCard: some View {
         HStack(spacing: 12) {
             Button {
-                if let url = URL(string: project.url) {
+                if let url = URL(string: appState.url(for: project)) {
                     NSWorkspace.shared.open(url)
                 }
             } label: {
@@ -133,7 +131,7 @@ struct ProjectDetailView: View {
 
             Button {
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(project.url, forType: .string)
+                NSPasteboard.general.setString(appState.url(for: project), forType: .string)
             } label: {
                 Label("Copy URL", systemImage: "doc.on.doc")
             }

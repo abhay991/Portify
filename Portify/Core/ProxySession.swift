@@ -15,6 +15,7 @@ final class ProxySession: @unchecked Sendable {
 
     private let inbound: NWConnection
     private let router: ProxyRouter
+    private let isSecure: Bool
     private let onClose: @Sendable () -> Void
     private let queue = DispatchQueue(label: "com.portify.proxy-session", qos: .userInitiated)
 
@@ -22,16 +23,17 @@ final class ProxySession: @unchecked Sendable {
     private var received = Data()
     private var isClosed = false
 
-    init(inbound: NWConnection, router: ProxyRouter, onClose: @escaping @Sendable () -> Void) {
+    init(inbound: NWConnection, router: ProxyRouter, isSecure: Bool = false, onClose: @escaping @Sendable () -> Void) {
         self.inbound = inbound
         self.router = router
+        self.isSecure = isSecure
         self.onClose = onClose
     }
 
-    static var tcpParameters: NWParameters {
+    static func tcpParameters(tls: NWProtocolTLS.Options? = nil) -> NWParameters {
         let options = NWProtocolTCP.Options()
         options.noDelay = true
-        return NWParameters(tls: nil, tcp: options)
+        return NWParameters(tls: tls, tcp: options)
     }
 
     func start() {
@@ -72,7 +74,7 @@ final class ProxySession: @unchecked Sendable {
         guard let host = request.host else {
             return fail(400, "Bad Request", body: "Missing Host header")
         }
-        let message = Self.forwardedRequest(received, request: request, host: host)
+        let message = Self.forwardedRequest(received, request: request, host: host, isSecure: isSecure)
         received = Data()
 
         Task {
@@ -93,7 +95,7 @@ final class ProxySession: @unchecked Sendable {
         guard let host = hosts.first, let endpointPort = NWEndpoint.Port(rawValue: port) else {
             return fail(502, "Bad Gateway", body: "Nothing is answering on port \(port). Is your dev server running?")
         }
-        let connection = NWConnection(host: NWEndpoint.Host(host), port: endpointPort, using: Self.tcpParameters)
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: endpointPort, using: Self.tcpParameters())
         outbound = connection
         var isConnected = false
 
@@ -195,7 +197,7 @@ final class ProxySession: @unchecked Sendable {
     // MARK: - Headers
 
     /// Adds the X-Forwarded headers, and asks the server to close when done unless this is an upgrade.
-    static func forwardedRequest(_ data: Data, request: HTTPRequestHead, host: String) -> Data {
+    static func forwardedRequest(_ data: Data, request: HTTPRequestHead, host: String, isSecure: Bool = false) -> Data {
         guard let headEnd = data.firstRange(of: Data("\r\n\r\n".utf8)) else { return data }
         let isUpgrade = request.headers.contains { $0.name.lowercased() == "upgrade" }
         var replaced: Set<String> = ["x-forwarded-for", "x-forwarded-host", "x-forwarded-proto"]
@@ -205,7 +207,7 @@ final class ProxySession: @unchecked Sendable {
         lines += request.headers
             .filter { !replaced.contains($0.name.lowercased()) }
             .map { "\($0.name): \($0.value)" }
-        lines += ["X-Forwarded-For: 127.0.0.1", "X-Forwarded-Host: \(host)", "X-Forwarded-Proto: http"]
+        lines += ["X-Forwarded-For: 127.0.0.1", "X-Forwarded-Host: \(host)", "X-Forwarded-Proto: \(isSecure ? "https" : "http")"]
         if !isUpgrade { lines.append("Connection: close") }
 
         return Data((lines.joined(separator: "\r\n") + "\r\n\r\n").utf8) + data[headEnd.upperBound...]

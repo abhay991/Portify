@@ -95,7 +95,7 @@ struct MenuBarView: View {
     private var projectRows: some View {
         VStack(spacing: 0) {
             ForEach(running) { project in
-                MenuBarProjectRow(project: project) { open(project) }
+                MenuBarProjectRow(project: project, url: appState.url(for: project)) { open(project) }
                     .frame(height: Self.rowHeight)
                     .disabled(!appState.isProxyRunning)
             }
@@ -112,7 +112,7 @@ struct MenuBarView: View {
     }
 
     private func open(_ project: Project) {
-        BrowserService.openURL(project.url)
+        BrowserService.openURL(appState.url(for: project))
         dismiss()
     }
 
@@ -125,6 +125,7 @@ struct MenuBarView: View {
 
 private struct MenuBarProjectRow: View {
     let project: Project
+    let url: String
     let onOpen: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
@@ -151,10 +152,10 @@ private struct MenuBarProjectRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Open \(project.url)")
+            .help("Open \(url)")
 
             Button {
-                BrowserService.copyURL(project.url)
+                BrowserService.copyURL(url)
                 didCopy = true
             } label: {
                 Image(systemName: didCopy ? "checkmark" : "doc.on.doc")

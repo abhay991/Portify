@@ -79,6 +79,10 @@ Right-click a project to open it, copy its address, edit it, turn it off or dele
   <img src="docs/screenshots/domain-endings-light.png" alt="The Domain Endings page, listing built-in and custom endings">
 </picture>
 
+### 🔐 Use HTTPS when you need it
+
+Open your projects at `https://store.localhost` with no browser warning. Click **Set Up…** next to "Secure addresses (HTTPS)" in Settings and enter your Mac's password. Portify then opens your projects with `https://`. `http://` addresses keep working, and you can switch back to them in Settings.
+
 ### 🔔 Get notified when a server starts
 
 Portify can tell you when a project is running, and you can click the notification to open it. It can also offer to name a new server it finds. You can turn off either kind, or mute a single project.
@@ -95,10 +99,6 @@ Portify can open when you log in and start working right away. It follows your M
 ### 🔒 Private by design
 
 No account, no cloud and no tracking. Your projects are stored only on your Mac, and Portify doesn't accept connections from other devices.
-
-## 🚀 Coming soon
-
-- **HTTPS support:** open your projects at `https://store.localhost`, with a certificate your Mac trusts. Planned for an upcoming release.
 
 ## 📦 Install
 
@@ -121,13 +121,22 @@ Browsers use port 80 when an address has no port number, and macOS protects that
 1. Your dev server is running. Its dot in Portify should be green.
 2. The **Proxy** switch in Portify is on.
 3. "Web addresses without a port" in Settings says **Working**. If not, click **Set Up…**.
-4. The address starts with `http://`, not `https://`.
+4. If the address starts with `https://`, "Secure addresses (HTTPS)" in Settings says **Working**.
 
 **My dev server says the host is blocked or not allowed.**
 Some tools, such as Vite and Django, only accept addresses they know. Use a `.localhost` address, or add your address to the tool's allowed hosts setting.
 
-**Does it work with HTTPS or Docker?**
-HTTPS isn't supported yet, but it's [planned](#-coming-soon). Servers in Docker aren't found automatically, but you can add one yourself with **Add Project** if its port is available on your Mac.
+**Is the HTTPS certificate safe?**
+Your Mac makes its own certificate authority, and the key never leaves it. The authority can only vouch for local endings such as `.localhost` and `.test`, so it can't be used to fake a real website. **Remove…** in Settings deletes the keys and takes the authority off your trusted list. If you add your own ending later, Portify asks you to approve a new authority that includes it.
+
+**HTTPS shows a warning in Firefox.**
+Restart Firefox after setting up HTTPS. If the warning stays, open Firefox's **Settings → Privacy & Security → Certificates** and turn on **Allow Firefox to automatically trust third-party root certificates you install**.
+
+**My dev server rejects requests over HTTPS.**
+Some tools check which address a request came from. Add the `https://` address to the tool's allowed or trusted origins, such as `CSRF_TRUSTED_ORIGINS` in Django.
+
+**Does it work with Docker?**
+Servers in Docker aren't found automatically, but you can add one yourself with **Add Project** if its port is available on your Mac.
 
 **Can people on my network open my projects through Portify?**
 No. Portify only accepts connections from your own Mac.
@@ -180,14 +189,20 @@ Portify runs a lightweight TCP reverse proxy on `127.0.0.1:8080` (loopback only)
 3. The request is forwarded to the configured destination port with `X-Forwarded-*` headers added
 4. The response is streamed back to the client
 
+If HTTPS is set up, Portify also listens on `127.0.0.1:8443`, which port 443 is forwarded to. It handles the encryption and sends plain HTTP to your dev server, with `X-Forwarded-Proto: https`.
+
 The proxy handles all standard HTTP methods (GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD), streams bodies in both directions, and supports WebSockets, so live reload works.
+
+### HTTPS Certificates
+
+Setup uses macOS's own `/usr/bin/openssl` to create a certificate authority, limited by name constraints to local endings, and adds it to your user's trusted certificates for websites only. It signs one certificate that lists all your projects, which is remade when your projects change or it's about to expire. The files are in `~/Library/Application Support/Portify/Certificates` and only your user can read them.
 
 ## Architecture
 
 ```
 Portify/
 ├── App/            — App entry point and state
-├── Core/           — Proxy, router, DNS responder, server detection, port monitor
+├── Core/           — Proxy, router, DNS responder, certificates, server detection, port monitor
 ├── Models/         — Project and settings data models
 ├── Services/       — SQLite store, notifications, browser and system integration
 └── Views/          — SwiftUI views
@@ -202,13 +217,13 @@ Key design decisions:
 ## Security
 
 - Proxy binds exclusively to `127.0.0.1` — never exposed to the local network
+- The HTTPS certificate authority is unique to each Mac and can't vouch for real websites or IP addresses
 - Proxy-loop detection prevents self-referencing routes
 - Malformed HTTP requests are handled safely (400 response)
 - Setup steps that need your administrator password run fixed scripts; custom domain endings are strictly validated before they are used in one
 
 ## Known limitations
 
-- Local domains are served over HTTP only; HTTPS is planned for an upcoming release
 - A macOS update can reset `/etc/pf.conf`; if domains stop loading without a port, click **Set Up…** in Settings again
 - Dev servers running in Docker are not detected automatically
 

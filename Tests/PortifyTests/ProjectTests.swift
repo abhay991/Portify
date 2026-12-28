@@ -8,7 +8,6 @@ final class ProjectTests: XCTestCase {
     func testDefaultValues() {
         let project = Project(name: "Test", domain: "test.localhost", port: 3000)
         XCTAssertEqual(project.host, "127.0.0.1")
-        XCTAssertEqual(project.protocolType, "http")
         XCTAssertNil(project.description)
         XCTAssertTrue(project.isEnabled)
         XCTAssertFalse(project.id.uuidString.isEmpty)
@@ -16,15 +15,18 @@ final class ProjectTests: XCTestCase {
 
     // MARK: - Computed URLs
 
-    func testFullURL() {
-        let project = Project(name: "App", domain: "app.localhost", port: 3000)
-        XCTAssertEqual(project.fullURL, "http://app.localhost")
-        XCTAssertEqual(project.url, project.fullURL)
+    func testURL() {
+        XCTAssertEqual(Project.url(domain: "app.localhost", isSecure: false), "http://app.localhost")
+        XCTAssertEqual(Project.url(domain: "app.localhost", isSecure: true), "https://app.localhost")
     }
 
-    func testFullURLWithHTTPS() {
-        let project = Project(name: "Secure", domain: "secure.localhost", port: 443, protocolType: "https")
-        XCTAssertEqual(project.fullURL, "https://secure.localhost")
+    /// Projects saved or exported by older versions have a protocol, which is now ignored.
+    func testLoadsProjectWithOldProtocol() throws {
+        let json = """
+        {"id":"\(UUID().uuidString)","name":"Old","domain":"old.localhost","host":"127.0.0.1","port":3000,
+         "protocolType":"https","isEnabled":true,"createdAt":0}
+        """
+        XCTAssertEqual(try JSONDecoder().decode(Project.self, from: Data(json.utf8)).domain, "old.localhost")
     }
 
     func testDestinationURL() {
@@ -99,13 +101,6 @@ final class ProjectTests: XCTestCase {
         }
     }
 
-    func testInvalidProtocolThrows() {
-        let project = Project(name: "App", domain: "app.localhost", port: 3000, protocolType: "ftp")
-        XCTAssertThrowsError(try project.validate()) { error in
-            XCTAssertEqual(error as? Project.ValidationError, .invalidProtocol)
-        }
-    }
-
     func testEmptyHostThrows() {
         let project = Project(name: "App", domain: "app.localhost", host: "  ", port: 3000)
         XCTAssertThrowsError(try project.validate()) { error in
@@ -129,7 +124,6 @@ final class ProjectTests: XCTestCase {
             domain: "rt.localhost",
             host: "10.0.0.1",
             port: 9090,
-            protocolType: "https",
             description: "A test project",
             isEnabled: false
         )
@@ -147,7 +141,6 @@ final class ProjectTests: XCTestCase {
         XCTAssertEqual(decoded.domain, original.domain)
         XCTAssertEqual(decoded.host, original.host)
         XCTAssertEqual(decoded.port, original.port)
-        XCTAssertEqual(decoded.protocolType, original.protocolType)
         XCTAssertEqual(decoded.description, original.description)
         XCTAssertEqual(decoded.isEnabled, original.isEnabled)
     }

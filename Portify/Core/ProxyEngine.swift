@@ -12,11 +12,16 @@ enum ProxyState: Sendable, Equatable {
 @Observable
 final class ProxyEngine: @unchecked Sendable {
 
+    static let defaultSecurePort: UInt16 = 8443
+
     private struct MutableState: Sendable {
         var state: ProxyState = .stopped
         var activeConnections: Int = 0
         var listenPort: UInt16
         var listener: NWListener?
+        var securePort: UInt16
+        var secureListener: NWListener?
+        var secureCertificateID: UUID?
     }
 
     private let _state: OSAllocatedUnfairLock<MutableState>
@@ -25,9 +30,9 @@ final class ProxyEngine: @unchecked Sendable {
     var state: ProxyState { _state.withLock { $0.state } }
     var activeConnections: Int { _state.withLock { $0.activeConnections } }
 
-    init(router: ProxyRouter, port: UInt16 = 8080) {
+    init(router: ProxyRouter, port: UInt16 = 8080, securePort: UInt16 = ProxyEngine.defaultSecurePort) {
         self.router = router
-        self._state = OSAllocatedUnfairLock(initialState: MutableState(listenPort: port))
+        self._state = OSAllocatedUnfairLock(initialState: MutableState(listenPort: port, securePort: securePort))
     }
 
     // MARK: - Lifecycle
@@ -41,29 +46,126 @@ final class ProxyEngine: @unchecked Sendable {
 
         await router.setProxyPort(listenPort)
 
-        let parameters = ProxySession.tcpParameters
+        do {
+            _ = try await startListener(port: listenPort, tls: nil) { [weak self] listener, newState in
+                self?._state.withLock { s in
+                    // A cancelled listener reports late, when another one may have taken over.
+                    if let current = s.listener, current !== listener { return }
+                    switch newState {
+                    case .ready:
+                        s.listener = listener
+                        s.state = .running
+                    case .failed(let error):
+                        s.listener = nil
+                        s.state = .error(error.localizedDescription)
+                    case .cancelled:
+                        s.listener = nil
+                        s.state = .stopped
+                    default: break
+                    }
+                }
+            }
+        } catch {
+            _state.withLock { $0.state = .error(error.localizedDescription) }
+            throw error
+        }
+    }
+
+    func stop() {
+        let currentListener = _state.withLock { s -> NWListener? in
+            let l = s.listener
+            s.listener = nil
+            s.state = .stopped
+            return l
+        }
+        currentListener?.cancel()
+        stopSecure()
+    }
+
+    func restart() async throws {
+        stop()
+        try await Task.sleep(for: .milliseconds(100))
+        try await start()
+    }
+
+    func setPort(_ port: UInt16) {
+        _state.withLock { $0.listenPort = port }
+    }
+
+    // MARK: - HTTPS
+
+    /// The certificate HTTPS is being served with, or nil while HTTPS is off.
+    var secureCertificateID: UUID? { _state.withLock { $0.secureCertificateID } }
+
+    /// Serves HTTPS with this certificate. If it was already on with another one, only new
+    /// connections use the new certificate: open ones, such as live reload, carry on.
+    func startSecure(with certificate: LocalCertificates.ServerCertificate) async throws {
+        guard secureCertificateID != certificate.id else { return }
+        guard let identity = sec_identity_create(certificate.identity) else {
+            throw ProxyEngineError.bindFailed("The certificate can't be used")
+        }
+        let tls = NWProtocolTLS.Options()
+        sec_protocol_options_set_local_identity(tls.securityProtocolOptions, identity)
+        sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
+        sec_protocol_options_add_tls_application_protocol(tls.securityProtocolOptions, "http/1.1")
+
+        let isReplacing = secureCertificateID != nil
+        stopSecure()
+        let port = _state.withLock { $0.securePort }
+        for attempt in 1... {
+            do {
+                _ = try await startListener(port: port, tls: tls) { [weak self] listener, newState in
+                    self?._state.withLock { s in
+                        if let current = s.secureListener, current !== listener { return }
+                        switch newState {
+                        case .ready:
+                            s.secureListener = listener
+                            s.secureCertificateID = certificate.id
+                        case .failed, .cancelled:
+                            s.secureListener = nil
+                            s.secureCertificateID = nil
+                        default: break
+                        }
+                    }
+                }
+                return
+            } catch where isReplacing && attempt < 20 {
+                // The old listener needs a moment to let go of the port.
+                try await Task.sleep(for: .milliseconds(25))
+            }
+        }
+    }
+
+    func stopSecure() {
+        let listener = _state.withLock { s -> NWListener? in
+            let l = s.secureListener
+            s.secureListener = nil
+            s.secureCertificateID = nil
+            return l
+        }
+        listener?.cancel()
+    }
+
+    // MARK: - Listening
+
+    /// Returns once the listener is ready, and throws if it can't start.
+    private func startListener(
+        port: UInt16,
+        tls: NWProtocolTLS.Options?,
+        onState: @escaping @Sendable (NWListener, NWListener.State) -> Void
+    ) async throws -> NWListener {
+        let parameters = ProxySession.tcpParameters(tls: tls)
         parameters.requiredLocalEndpoint = NWEndpoint.hostPort(
             host: NWEndpoint.Host("127.0.0.1"),
-            port: NWEndpoint.Port(rawValue: listenPort)!
+            port: NWEndpoint.Port(rawValue: port)!
         )
         parameters.acceptLocalOnly = true
 
-        let newListener: NWListener
-        do {
-            newListener = try NWListener(using: parameters)
-        } catch {
-            _state.withLock { $0.state = .error("Failed to create listener: \(error.localizedDescription)") }
-            throw error
+        let listener = try NWListener(using: parameters)
+        let isSecure = tls != nil
+        listener.newConnectionHandler = { [weak self] connection in
+            self?.handleIncomingConnection(connection, isSecure: isSecure)
         }
-
-        newListener.newConnectionHandler = { [weak self] connection in
-            guard let self else { return }
-            self.handleIncomingConnection(connection)
-        }
-
-        _state.withLock { $0.listener = newListener }
-
-        newListener.start(queue: .global(qos: .userInitiated))
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             let resumed = OSAllocatedUnfairLock(initialState: false)
@@ -79,50 +181,31 @@ final class ProxyEngine: @unchecked Sendable {
                 }
             }
 
-            newListener.stateUpdateHandler = { [weak self] newState in
-                guard let self else { return }
+            listener.stateUpdateHandler = { [weak listener] newState in
+                guard let listener else { return }
+                onState(listener, newState)
                 switch newState {
                 case .ready:
-                    self._state.withLock { $0.state = .running }
                     resumeOnce(with: .success(()))
-                case .failed(let error):
-                    self._state.withLock { $0.state = .error(error.localizedDescription) }
+                case .failed(let error), .waiting(let error):
+                    listener.cancel()
                     resumeOnce(with: .failure(error))
                 case .cancelled:
-                    self._state.withLock { $0.state = .stopped }
                     resumeOnce(with: .failure(ProxyEngineError.cancelled))
                 default:
                     break
                 }
             }
+            listener.start(queue: .global(qos: .userInitiated))
         }
-    }
-
-    func stop() {
-        let currentListener = _state.withLock { s -> NWListener? in
-            let l = s.listener
-            s.listener = nil
-            s.state = .stopped
-            return l
-        }
-        currentListener?.cancel()
-    }
-
-    func restart() async throws {
-        stop()
-        try await Task.sleep(for: .milliseconds(100))
-        try await start()
-    }
-
-    func setPort(_ port: UInt16) {
-        _state.withLock { $0.listenPort = port }
+        return listener
     }
 
     // MARK: - Connection Handling
 
-    private func handleIncomingConnection(_ inbound: NWConnection) {
+    private func handleIncomingConnection(_ inbound: NWConnection, isSecure: Bool) {
         _state.withLock { $0.activeConnections += 1 }
-        ProxySession(inbound: inbound, router: router) { [weak self] in
+        ProxySession(inbound: inbound, router: router, isSecure: isSecure) { [weak self] in
             self?._state.withLock { $0.activeConnections -= 1 }
         }.start()
     }

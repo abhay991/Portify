@@ -73,6 +73,11 @@ private struct DomainEndingRow: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if appState.endingsWithoutHTTPS.contains(domainExtension.rawValue) {
+                        Text("Works with http://. Approve it in Settings to use https:// too.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
                     if projectCount > 0 {
                         Text(projectCount == 1 ? "Used by 1 project" : "Used by \(projectCount) projects")
                             .font(.callout)

@@ -40,7 +40,7 @@ struct AddProjectView: View {
 
     private var previewURL: String {
         guard !fullDomain.isEmpty else { return "" }
-        return "http://\(fullDomain)"
+        return appState.url(forDomain: fullDomain)
     }
 
     private var portNumber: Int? {
@@ -301,7 +301,6 @@ struct AddProjectView: View {
             updated.domain = fullDomain
             updated.host = serverHost
             updated.port = portNumber ?? existing.port
-            updated.protocolType = "http" // The proxy doesn't serve HTTPS yet.
             updated.description = trimmedDesc.isEmpty ? nil : trimmedDesc
             try? await appState.updateProject(updated)
         } else {

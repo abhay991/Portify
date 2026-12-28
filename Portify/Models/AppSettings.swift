@@ -21,6 +21,13 @@ struct AppSettings: Codable, Sendable, Hashable {
     var mutedProjects: [UUID]?
     var notifyProjectStarted: Bool?
     var notifyServerFound: Bool?
+    /// Nil until HTTPS is set up, which turns it on.
+    var openWithHTTPS: Bool?
+
+    var opensWithHTTPS: Bool {
+        get { openWithHTTPS ?? false }
+        set { openWithHTTPS = newValue }
+    }
 
     /// Both kinds of notification are on until turned off.
     var notifiesProjectStarted: Bool {

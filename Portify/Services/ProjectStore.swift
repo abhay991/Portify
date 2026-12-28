@@ -51,6 +51,7 @@ actor ProjectStore {
         self.db = dbPointer
         sqlite3_exec(db, "PRAGMA journal_mode=WAL;", nil, nil, nil)
         sqlite3_exec(db, "PRAGMA foreign_keys=ON;", nil, nil, nil)
+        // protocol_type is no longer used. It stays so older versions can still open the database.
         let createSQL = """
         CREATE TABLE IF NOT EXISTS projects (
             id TEXT PRIMARY KEY NOT NULL,
@@ -82,8 +83,8 @@ actor ProjectStore {
         }
 
         let sql = """
-        INSERT INTO projects (id, name, domain, host, port, protocol_type, description, is_enabled, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+        INSERT INTO projects (id, name, domain, host, port, description, is_enabled, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?);
         """
         let stmt = try prepare(sql)
         defer { sqlite3_finalize(stmt) }
@@ -93,10 +94,9 @@ actor ProjectStore {
         bind(stmt, 3, project.domain.lowercased())
         bind(stmt, 4, project.host)
         bind(stmt, 5, project.port)
-        bind(stmt, 6, project.protocolType)
-        bind(stmt, 7, project.description)
-        bind(stmt, 8, project.isEnabled ? 1 : 0)
-        bind(stmt, 9, project.createdAt.timeIntervalSince1970)
+        bind(stmt, 6, project.description)
+        bind(stmt, 7, project.isEnabled ? 1 : 0)
+        bind(stmt, 8, project.createdAt.timeIntervalSince1970)
 
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw ProjectStoreError.insertFailed(errorMessage)
@@ -109,7 +109,7 @@ actor ProjectStore {
         }
 
         let sql = """
-        UPDATE projects SET name=?, domain=?, host=?, port=?, protocol_type=?, description=?, is_enabled=?
+        UPDATE projects SET name=?, domain=?, host=?, port=?, description=?, is_enabled=?
         WHERE id=?;
         """
         let stmt = try prepare(sql)
@@ -119,10 +119,9 @@ actor ProjectStore {
         bind(stmt, 2, project.domain.lowercased())
         bind(stmt, 3, project.host)
         bind(stmt, 4, project.port)
-        bind(stmt, 5, project.protocolType)
-        bind(stmt, 6, project.description)
-        bind(stmt, 7, project.isEnabled ? 1 : 0)
-        bind(stmt, 8, project.id.uuidString)
+        bind(stmt, 5, project.description)
+        bind(stmt, 6, project.isEnabled ? 1 : 0)
+        bind(stmt, 7, project.id.uuidString)
 
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw ProjectStoreError.updateFailed(errorMessage)
@@ -291,7 +290,6 @@ actor ProjectStore {
             domain: columnText(stmt, 2),
             host: columnText(stmt, 3),
             port: Int(sqlite3_column_int(stmt, 4)),
-            protocolType: columnText(stmt, 5),
             description: columnOptionalText(stmt, 6),
             isEnabled: sqlite3_column_int(stmt, 7) != 0,
             createdAt: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 8))

@@ -164,6 +164,7 @@ struct ProjectListView: View {
     private func item(_ project: Project) -> some View {
         ProjectCard(
             project: project,
+            url: appState.url(for: project),
             portStatus: appState.portStatus(for: project),
             isSelected: appState.selectedProject?.id == project.id,
             style: viewStyle,
@@ -266,18 +267,19 @@ struct ProjectListView: View {
     }
 
     private func openInBrowser(_ project: Project) {
-        guard let url = URL(string: project.url) else { return }
+        guard let url = URL(string: appState.url(for: project)) else { return }
         NSWorkspace.shared.open(url)
     }
 
     private func copyURL(_ project: Project) {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(project.url, forType: .string)
+        NSPasteboard.general.setString(appState.url(for: project), forType: .string)
     }
 }
 
 struct ProjectCard: View {
     let project: Project
+    let url: String
     let portStatus: PortStatus
     let isSelected: Bool
     let style: ProjectViewStyle
@@ -419,7 +421,7 @@ struct ProjectCard: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .truncationMode(.middle)
-                .help(project.url)
+                .help(url)
         }
         .lineLimit(1)
     }
@@ -455,7 +457,7 @@ struct ProjectCard: View {
             }
             Button("Open", action: onOpen)
                 .disabled(!project.isEnabled)
-                .help("Open \(project.url)")
+                .help("Open \(url)")
         }
         .fixedSize()
     }

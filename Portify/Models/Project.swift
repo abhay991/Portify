@@ -6,7 +6,6 @@ struct Project: Identifiable, Codable, Sendable, Hashable {
     var domain: String
     var host: String
     var port: Int
-    var protocolType: String
     var description: String?
     var isEnabled: Bool
     var createdAt: Date
@@ -17,7 +16,6 @@ struct Project: Identifiable, Codable, Sendable, Hashable {
         domain: String,
         host: String = "127.0.0.1",
         port: Int,
-        protocolType: String = "http",
         description: String? = nil,
         isEnabled: Bool = true,
         createdAt: Date = Date()
@@ -27,22 +25,17 @@ struct Project: Identifiable, Codable, Sendable, Hashable {
         self.domain = domain
         self.host = host
         self.port = port
-        self.protocolType = protocolType
         self.description = description
         self.isEnabled = isEnabled
         self.createdAt = createdAt
     }
 
-    var fullURL: String {
-        "\(protocolType)://\(domain)"
-    }
-
-    var url: String {
-        fullURL
+    static func url(domain: String, isSecure: Bool) -> String {
+        "\(isSecure ? "https" : "http")://\(domain)"
     }
 
     var destinationURL: String {
-        "\(protocolType)://\(host):\(port)"
+        "http://\(host):\(port)"
     }
 
     enum ValidationError: LocalizedError, Sendable {
@@ -50,7 +43,6 @@ struct Project: Identifiable, Codable, Sendable, Hashable {
         case domainEmpty
         case domainInvalid
         case portOutOfRange
-        case invalidProtocol
         case hostEmpty
 
         var errorDescription: String? {
@@ -59,7 +51,6 @@ struct Project: Identifiable, Codable, Sendable, Hashable {
             case .domainEmpty: "Domain cannot be empty"
             case .domainInvalid: "Domain must use a local ending such as .localhost or .test, not a real website's"
             case .portOutOfRange: "Port must be between 1 and 65535"
-            case .invalidProtocol: "Protocol must be http or https"
             case .hostEmpty: "Host cannot be empty"
             }
         }
@@ -78,9 +69,6 @@ struct Project: Identifiable, Codable, Sendable, Hashable {
         }
         guard (1...65535).contains(port) else {
             throw ValidationError.portOutOfRange
-        }
-        guard protocolType == "http" || protocolType == "https" else {
-            throw ValidationError.invalidProtocol
         }
         guard !host.trimmingCharacters(in: .whitespaces).isEmpty else {
             throw ValidationError.hostEmpty

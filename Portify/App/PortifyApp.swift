@@ -58,6 +58,12 @@ final class AppState {
     var isPortForwardingActive = false
     var isPortForwardingPersistent = false
 
+    private(set) var httpsStatus = HTTPSStatus.off
+    /// The endings this Mac's authority can vouch for. Empty until HTTPS is set up.
+    private(set) var httpsEndings: [String] = []
+
+    private let certificates = LocalCertificates()
+    private var httpsRefresh: Task<Void, Never>?
     private var store: ProjectStore?
     private var router: ProxyRouter?
     private var proxyEngine: ProxyEngine?
@@ -108,6 +114,7 @@ final class AppState {
             }
 
             refreshPortForwarding()
+            await refreshHTTPS()
         } catch {
             print("Failed to initialize: \(error)")
         }
@@ -123,6 +130,7 @@ final class AppState {
             await detectServers()
             notifyStartedServers()
             refreshPortForwarding()
+            await refreshHTTPS()
             try? await Task.sleep(for: .seconds(5))
         }
     }
@@ -149,7 +157,7 @@ final class AppState {
         switch response {
         case .openProject(let id):
             guard let project = projects.first(where: { $0.id == id }) else { return }
-            BrowserService.openURL(project.url)
+            BrowserService.openURL(url(for: project))
         case .muteProject(let id):
             setMuted(true, projectID: id)
         case .addDomain(let server):
@@ -195,6 +203,7 @@ final class AppState {
         startTracker.markSeen(project.port)
         await loadProjects()
         await syncRoutes()
+        await refreshHTTPS()
         await refreshPortStatuses()
     }
 
@@ -204,6 +213,7 @@ final class AppState {
         startTracker.markSeen(project.port)
         await loadProjects()
         await syncRoutes()
+        await refreshHTTPS()
         await refreshPortStatuses()
     }
 
@@ -215,6 +225,7 @@ final class AppState {
         }
         await loadProjects()
         await syncRoutes()
+        await refreshHTTPS()
         await refreshPortStatuses()
     }
 
@@ -242,6 +253,7 @@ final class AppState {
                 isProxyRunning = true
                 await syncRoutes()
                 refreshPortForwarding()
+                await refreshHTTPS()
             } catch {
                 print("Failed to start proxy: \(error)")
             }
@@ -256,6 +268,132 @@ final class AppState {
         let isActive = SystemService.isPortForwardingActive()
         if isActive != isPortForwardingActive { isPortForwardingActive = isActive }
     }
+
+    // MARK: - HTTPS
+
+    enum HTTPSStatus: Equatable {
+        case off
+        case working
+        /// Something else has to change first, and Portify keeps checking.
+        case blocked(String)
+        /// Setting up again fixes it.
+        case broken(String)
+    }
+
+    func url(for project: Project) -> String { url(forDomain: project.domain) }
+
+    /// Falls back to HTTP whenever HTTPS wouldn't load.
+    func url(forDomain domain: String) -> String {
+        let isSecure = settings.opensWithHTTPS && httpsStatus == .working
+            && LocalCertificates.endings(httpsEndings, cover: domain)
+        return Project.url(domain: domain, isSecure: isSecure)
+    }
+
+    /// Endings added after HTTPS was set up. The authority can't be widened, only replaced.
+    var endingsWithoutHTTPS: [String] {
+        guard !httpsEndings.isEmpty else { return [] }
+        return usedEndings.filter { !LocalCertificates.endings(httpsEndings, cover: "a" + $0) }
+    }
+
+    private var usedEndings: [String] {
+        let all = DomainExtension.builtIn + customExtensions + projects.compactMap { DomainExtension.matching($0.domain) }
+        return Array(Set(all.map(\.rawValue))).sorted()
+    }
+
+    /// Keeps the certificate up to date, serves it, and checks the result. Never affects HTTP.
+    /// Runs one at a time, so an older list of projects can't replace a newer one.
+    func refreshHTTPS() async {
+        let previous = httpsRefresh
+        let task = Task {
+            await previous?.value
+            await performHTTPSRefresh()
+        }
+        httpsRefresh = task
+        await task.value
+    }
+
+    private func performHTTPSRefresh() async {
+        guard let engine = proxyEngine, isProxyRunning else { return }
+        let authority = await certificates.authority()
+        let endings = authority?.endings ?? []
+        if endings != httpsEndings { httpsEndings = endings }
+
+        var status = HTTPSStatus.off
+        if authority == nil {
+            engine.stopSecure()
+        } else {
+            status = await serveHTTPS(with: engine)
+        }
+        // The proxy may have been stopped while this was checking.
+        guard isProxyRunning else { return engine.stopSecure() }
+        if status != httpsStatus { httpsStatus = status }
+    }
+
+    private func serveHTTPS(with engine: ProxyEngine) async -> HTTPSStatus {
+        let certificate: LocalCertificates.ServerCertificate
+        do {
+            certificate = try await certificates.serverCertificate(for: projects.map(\.domain))
+        } catch {
+            engine.stopSecure()
+            return .broken("The certificate can't be used. Set it up again to replace it.")
+        }
+        do {
+            try await engine.startSecure(with: certificate)
+        } catch {
+            return .blocked("Another app may be using port \(ProxyEngine.defaultSecurePort). HTTPS will start once it's free.")
+        }
+
+        if await CertificateTrust.check(port: 443) == .working { return .working }
+        switch await CertificateTrust.check(port: ProxyEngine.defaultSecurePort) {
+        case .working: return .blocked("Port 443 isn't reaching Portify. Check “Web addresses without a port” above.")
+        case .untrusted: return .broken("Your Mac doesn't trust Portify's certificate. Set it up again to fix this.")
+        case .unreachable: return .blocked("Portify's HTTPS connection isn't answering. It will keep trying.")
+        }
+    }
+
+    /// Also used to approve new endings. Changes nothing if the user cancels the password prompt.
+    func setUpHTTPS() async -> Bool {
+        do {
+            let authority = try await certificates.preparePendingAuthority(endings: usedEndings)
+            guard await CertificateTrust.trust(authority) else {
+                await certificates.discardPendingAuthority()
+                return false
+            }
+            try await certificates.usePendingAuthority()
+            // The old authority's key is already gone, so it's harmless if this is cancelled.
+            _ = await CertificateTrust.removeTrust(except: authority)
+            // Turn it on the first time only, so approving another ending keeps the user's choice.
+            if settings.openWithHTTPS == nil {
+                settings.opensWithHTTPS = true
+                saveSettings()
+            }
+        } catch {
+            print("Failed to set up HTTPS: \(error)")
+            return false
+        }
+        await refreshHTTPS()
+        return httpsStatus == .working
+    }
+
+    /// Keeps everything as it was if the user cancels the password prompt.
+    func removeHTTPS() async -> Bool {
+        guard await CertificateTrust.removeTrust() else { return false }
+        do {
+            try await certificates.removeAll()
+        } catch {
+            print("Failed to delete certificates: \(error)")
+            return false
+        }
+        settings.openWithHTTPS = nil
+        saveSettings()
+        // Set here too, because refreshing does nothing while the proxy is off.
+        httpsStatus = .off
+        httpsEndings = []
+        await refreshHTTPS()
+        return true
+    }
+
+    // MARK: - Routes
 
     private func syncRoutes() async {
         guard let router else { return }
