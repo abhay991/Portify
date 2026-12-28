@@ -4,15 +4,20 @@
 
 Portify is a free Mac app that gives your local projects real names. Type `store.localhost` in your browser instead of `localhost:3000`.
 
-**[Download for Mac](https://github.com/abhay991/Portify/releases)** · macOS 14 or later · Apple silicon and Intel · [How to install](#install)
+[![Latest version](https://img.shields.io/github/v/release/abhay991/Portify?include_prereleases&label=version&color=2f6bff)](https://github.com/abhay991/Portify/releases)
+![macOS 14 or later](https://img.shields.io/badge/macOS-14%2B-555?logo=apple)
+![Apple silicon and Intel](https://img.shields.io/badge/works%20on-Apple%20silicon%20%26%20Intel-555)
+[![MIT license](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
+
+**⬇️ [Download for Mac](https://github.com/abhay991/Portify/releases)** · [How to install](#-install)
 
 ![Portify in light and dark mode](screenshot.png)
 
-## Why use it?
+## 🤔 Why use it?
 
 When you work on a few projects at once, it's hard to remember which one is on which port. Portify gives each one a name you choose:
 
-| Without Portify | With Portify |
+| 😵 Without Portify | 😌 With Portify |
 | --- | --- |
 | `localhost:3000` | `store.localhost` |
 | `localhost:4000` | `payments.localhost` |
@@ -20,9 +25,9 @@ When you work on a few projects at once, it's hard to remember which one is on w
 
 It works with any dev server that opens in a browser over HTTP, such as Next.js, Vite, Rails or Django. With `.localhost` addresses, you usually don't need to change anything in your project.
 
-## Features
+## ✨ Features
 
-### Finds your dev servers for you
+### 🔍 Finds your dev servers for you
 
 Start a project the way you always do. Portify notices it and lists it under **Running on This Mac**. Click **Add Domain** and the name, address and port are already filled in. Don't want one listed? Click **Hide**.
 
@@ -31,7 +36,7 @@ Start a project the way you always do. Portify notices it and lists it under **R
   <img src="docs/screenshots/add-project-light.png" alt="The add project form, filled in for a dev server called docs-site" width="520">
 </picture>
 
-### Open projects from the menu bar
+### 🖱️ Open projects from the menu bar
 
 Click the Portify icon at the top of your screen to see what's running. Click a project to open it in your browser, or copy its address.
 
@@ -40,7 +45,7 @@ Click the Portify icon at the top of your screen to see what's running. Click a 
   <img src="docs/screenshots/menu-bar-light.png" alt="The Portify menu showing three running projects" width="520">
 </picture>
 
-### See what's running at a glance
+### 🟢 See what's running at a glance
 
 A green dot means a project is running, and an orange dot means it's stopped. Choose cards, a list or icons, search by name or address, or show only the running ones.
 
@@ -67,7 +72,7 @@ A green dot means a project is running, and an orange dot means it's stopped. Ch
 
 Right-click a project to open it, copy its address, edit it, turn it off or delete it.
 
-### Choose how your addresses end
+### 🌐 Choose how your addresses end
 
 `.localhost` works right away. You can also use `.test`, `.internal`, `.lan` or `.home.arpa`, or make up your own, such as `.loc`. Those need a quick one-time setup. Portify won't let you pick an ending that real websites use, like `.com`, so you can't block a real site by accident.
 
@@ -76,11 +81,11 @@ Right-click a project to open it, copy its address, edit it, turn it off or dele
   <img src="docs/screenshots/domain-endings-light.png" alt="The Domain Endings page, listing built-in and custom endings">
 </picture>
 
-### Get notified when a server starts
+### 🔔 Get notified when a server starts
 
 Portify can tell you when a project is running, and you can click the notification to open it. It can also offer to name a new server it finds. You can turn off either kind, or mute a single project.
 
-### Set it once and forget it
+### ⚙️ Set it once and forget it
 
 Portify can open when you log in and start working right away. It follows your Mac's light or dark mode, or you can pick one.
 
@@ -89,15 +94,15 @@ Portify can open when you log in and start working right away. It follows your M
   <img src="docs/screenshots/settings-light.png" alt="Portify settings">
 </picture>
 
-### Private by design
+### 🔒 Private by design
 
 No account, no cloud and no tracking. Your projects are stored only on your Mac, and Portify doesn't accept connections from other devices.
 
-## Coming soon
+## 🚀 Coming soon
 
-- **HTTPS support:** open your projects at `https://store.localhost`, with a certificate your Mac trusts. Planned for an upcoming release.
+- 🔐 **HTTPS support:** open your projects at `https://store.localhost`, with a certificate your Mac trusts. Planned for an upcoming release.
 
-## Install
+## 📦 Install
 
 1. Download `Portify.zip` from the [Releases page](https://github.com/abhay991/Portify/releases) and unzip it.
 2. Move `Portify.app` to Applications and open it.
@@ -106,10 +111,10 @@ No account, no cloud and no tracking. Your projects are stored only on your Mac,
 
 Then start a project, click **Add Domain**, and open its new address.
 
-## Common questions
+## 💬 Common questions
 
 **Why does macOS warn me about the app?**
-Portify is in beta and isn't notarized by Apple yet, so macOS can't vouch for it. If you'd rather not skip the warning, you can [build it yourself](#build-from-source).
+Portify is in beta and isn't notarized by Apple yet, so macOS can't vouch for it. If you'd rather not skip the warning, you can [build it yourself](#%EF%B8%8F-build-from-source).
 
 **Why does it need my password?**
 Browsers use port 80 when an address has no port number, and macOS protects that port. Portify adds a rule that sends that traffic to itself, and a small startup service that keeps the rule on after a restart. You can [read the exact scripts](Portify/Services/PortForwardingScripts.swift), and **Remove…** in Settings undoes them.
@@ -124,16 +129,16 @@ Browsers use port 80 when an address has no port number, and macOS protects that
 Some tools, such as Vite and Django, only accept addresses they know. Use a `.localhost` address, or add your address to the tool's allowed hosts setting.
 
 **Does it work with HTTPS or Docker?**
-HTTPS isn't supported yet, but it's [planned](#coming-soon). Servers in Docker aren't found automatically, but you can add one yourself with **Add Project** if its port is available on your Mac.
+HTTPS isn't supported yet, but it's [planned](#-coming-soon). Servers in Docker aren't found automatically, but you can add one yourself with **Add Project** if its port is available on your Mac.
 
 **Can people on my network open my projects through Portify?**
 No. Portify only accepts connections from your own Mac.
 
 ---
 
-# For developers
+# 🧑‍💻 For developers
 
-## Build from source
+## 🛠️ Build from source
 
 You need Xcode 15 or later.
 
@@ -158,7 +163,7 @@ To copy Portify to another Mac, run `./scripts/package-app.sh` and send `dist/Po
 - click **Done** (not Move to Trash), then go to **System Settings → Privacy & Security** and click **Open Anyway**, or
 - build it on that Mac from source, which avoids the warning.
 
-## How it works
+## 🧩 How it works
 
 ### Domain Resolution
 
@@ -179,7 +184,7 @@ Portify runs a lightweight TCP reverse proxy on `127.0.0.1:8080` (loopback only)
 
 The proxy handles all standard HTTP methods (GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD), streams bodies in both directions, and supports WebSockets, so live reload works.
 
-## Architecture
+## 🏗️ Architecture
 
 ```
 Portify/
@@ -196,19 +201,19 @@ Key design decisions:
 - **Loopback-only binding** — the proxy is never exposed to the network
 - **Swift concurrency** (actors, async/await) throughout
 
-## Security
+## 🛡️ Security
 
 - Proxy binds exclusively to `127.0.0.1` — never exposed to the local network
 - Proxy-loop detection prevents self-referencing routes
 - Malformed HTTP requests are handled safely (400 response)
 - Setup steps that need your administrator password run fixed scripts; custom domain endings are strictly validated before they are used in one
 
-## Known limitations
+## ⚠️ Known limitations
 
 - Local domains are served over HTTP only; HTTPS is planned for an upcoming release
 - A macOS update can reset `/etc/pf.conf`; if domains stop loading without a port, click **Set Up…** in Settings again
 - Dev servers running in Docker are not detected automatically
 
-## License
+## 📄 License
 
 [MIT](LICENSE)
